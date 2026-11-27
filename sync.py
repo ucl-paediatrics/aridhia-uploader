@@ -4,8 +4,8 @@ as well as token management."""
 import argparse
 import dataclasses
 import json
-from subprocess import call
 import os
+from subprocess import call
 
 DESTINATIONS_FILE = "destinations.json" # Local file to store destinations including secret tokens
 
@@ -154,11 +154,21 @@ def upload_files(source: str, destination_name: str, dry_run: bool = False):
     if not matching_destination:
         print(f"No destination found with the name '{destination_name}'.")
         return
+
+    ignore_files: tuple[str, ...] = ()
+    if os.path.exists(source) and os.path.isdir(source):
+        ignore_file_path = os.path.join(source, ".syncignore")
+        if os.path.exists(ignore_file_path):
+            with open(ignore_file_path, "r", encoding='utf-8') as f:
+                ignore_files = tuple(line.strip() for line in f if line.strip() and not line.startswith("#"))
+            print(f"Ignoring files from {ignore_file_path}: {ignore_files}")
+
+    
     upload(
         source, 
-        matching_destination.url,  
+        destination_url=matching_destination.url,  
         exclude_patterns=('*.exe', '.gitignore', '*.pyc'), 
-        exclude_paths=('.git', '__pycache__', '.venv', '.pytest_cache', '.ruff_cache', '.vscode'),
+        exclude_paths=('.git', '__pycache__', '.venv', '.pytest_cache', '.ruff_cache', '.vscode') + ignore_files,
         exclude_regexps=(r'.*\.egg-info.*',), 
         dry_run=dry_run
     )
